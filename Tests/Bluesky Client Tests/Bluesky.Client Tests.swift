@@ -193,4 +193,40 @@ struct `Bluesky.Client Tests` {
         #expect(links("geen link: https:// of xhttps://a.example of lantern.example") == [])
         #expect(links("https://a.example\nhttps://b.example") == ["https://a.example", "https://b.example"])
     }
+
+    @Test
+    func `a video goes up in parts with one token, and its job comes from the finish`() async throws {
+        let wire = Wire([
+            ("getServiceAuth", 200, #"{"token":"service"}"#),
+            ("startUpload", 200, #"{"jobId":"u1","partSizeBytes":2,"partCount":2,"expiresAt":"2026-12-07T18:00:00Z"}"#),
+            ("partNumber=1", 200, #"{"partNumber":1,"sizeBytes":2}"#),
+            ("partNumber=2", 400, #"{"error":"PartSizeMismatch","message":"expected 1"}"#),
+            ("partNumber=2", 200, #"{"partNumber":2,"sizeBytes":1}"#),
+            ("finishUpload", 200, #"{"completedJobId":"j9","jobStatus":{"jobId":"j9","did":"did:plc:invented","state":"JOB_STATE_CREATED"}}"#),
+            ("abortUpload", 200, #"{"state":"completed","completedJobId":"j9"}"#),
+        ])
+        let client = Bluesky.Client(client: wire.client)
+        let upload = try await client.start(size: 3, name: "a film.mp4", width: 4, height: 5, session: Self.session(), expiry: 1_795_001_800)
+        #expect(upload.parts == .init(id: "u1", size: 2, count: 2) && upload.size == 3)
+        try await client.send([1, 2].map { Byte($0) }, part: 1, of: upload)
+        await #expect(throws: Bluesky.Client.Error.refused(status: 400, failure: .init(error: "PartSizeMismatch", message: "expected 1"))) {
+            try await client.send([3, 4].map { Byte($0) }, part: 2, of: upload)
+        }
+        try await client.send([3].map { Byte($0) }, part: 2, of: upload)
+        #expect(try await client.finish(upload).id == "j9")
+        try await client.abort(upload)
+        let seen = wire.seen.withLock { $0 }
+        #expect(seen.map(\.address) == [
+            "https://pds.example/xrpc/com.atproto.server.getServiceAuth?aud=did:web:pds.example&exp=1795001800&lxm=com.atproto.repo.uploadBlob",
+            "https://video.bsky.app/xrpc/app.bsky.video.startUpload",
+            "https://video.bsky.app/xrpc/app.bsky.video.uploadPart?jobId=u1&partNumber=1",
+            "https://video.bsky.app/xrpc/app.bsky.video.uploadPart?jobId=u1&partNumber=2",
+            "https://video.bsky.app/xrpc/app.bsky.video.uploadPart?jobId=u1&partNumber=2",
+            "https://video.bsky.app/xrpc/app.bsky.video.finishUpload",
+            "https://video.bsky.app/xrpc/app.bsky.video.abortUpload",
+        ])
+        #expect(seen.dropFirst().allSatisfy { $0.bearer == "Bearer service" })
+        #expect(seen[1].type == "application/json" && seen[1].body.contains(#""sizeBytes":3"#) && seen[1].body.contains(#""height":5"#))
+        #expect(seen[2].type == "application/octet-stream" && seen[2].body.utf8.elementsEqual([1, 2]) && seen[5].body == #"{"jobId":"u1"}"#)
+    }
 }
