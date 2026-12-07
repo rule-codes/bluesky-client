@@ -93,12 +93,13 @@ struct `Bluesky.Client Tests` {
         #expect(blob == .init(link: "bafkreiinvented", type: "video/mp4", size: 3))
         #expect(pauses.withLock { $0 } == 2)
         let seen = wire.seen.withLock { $0 }
-        #expect(seen.map(\.address) == [
+        let addresses = [
             "https://pds.example/xrpc/com.atproto.server.getServiceAuth?aud=did:web:pds.example&exp=1795001800&lxm=com.atproto.repo.uploadBlob",
             "https://video.bsky.app/xrpc/app.bsky.video.uploadVideo?did=did:plc:invented&name=a%20film.mp4",
             "https://video.bsky.app/xrpc/app.bsky.video.getJobStatus?jobId=j1",
             "https://video.bsky.app/xrpc/app.bsky.video.getJobStatus?jobId=j1",
-        ])
+        ]
+        #expect(seen.map(\.address) == addresses)
         #expect(seen[0].bearer == "Bearer access")
         #expect(seen[1].bearer == "Bearer service" && seen[1].type == "video/mp4" && seen[1].body.utf8.elementsEqual([1, 2, 3]))
     }
@@ -129,10 +130,11 @@ struct `Bluesky.Client Tests` {
         let limits = try await Bluesky.Client(client: wire.client).limits(session: Self.session(), expiry: 60)
         #expect(limits == .init(allowed: true, videos: 25))
         let seen = wire.seen.withLock { $0 }
-        #expect(seen.map(\.address) == [
+        let addresses = [
             "https://pds.example/xrpc/com.atproto.server.getServiceAuth?aud=did:web:video.bsky.app&exp=60&lxm=app.bsky.video.getUploadLimits",
             "https://video.bsky.app/xrpc/app.bsky.video.getUploadLimits",
-        ])
+        ]
+        #expect(seen.map(\.address) == addresses)
         #expect(seen[1].bearer == "Bearer service")
     }
 
