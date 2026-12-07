@@ -11,7 +11,7 @@ extension Bluesky.Client {
         _ address: String,
         bearer: String? = nil,
         type: String? = nil,
-        content: [UInt8]? = nil
+        content: [Byte]? = nil
     ) async throws(Error) -> (status: Int, bytes: [UInt8]) {
         var headers = [IETF.RFC.`9110`.Field(name: .init(unchecked: "Accept"), value: .init(unchecked: "application/json"))]
         if let bearer {
@@ -24,7 +24,7 @@ extension Bluesky.Client {
             method: method,
             target: .resource(IETF.RFC.`3986`.URI(unchecked: address)),
             headers: .init(headers),
-            content: content.map { bytes in bytes.map { Byte($0) } }
+            content: content
         )
         let response: IETF.RFC.`9110`.Message.Response<[Byte]>
         do throws(HTTP.Client.Error) {
@@ -43,7 +43,7 @@ extension Bluesky.Client {
         type: String? = nil,
         content: [UInt8]? = nil
     ) async throws(Error) -> [UInt8] {
-        let answer = try await answer(method, address, bearer: bearer, type: type, content: content)
+        let answer = try await answer(method, address, bearer: bearer, type: type, content: content.map { bytes in bytes.map { Byte($0) } })
         guard (200..<300).contains(answer.status) else {
             throw .refused(status: answer.status, failure: try? Bluesky.Atproto.Failure(answer.bytes))
         }

@@ -87,7 +87,7 @@ struct `Bluesky.Client Tests` {
             ("getJobStatus", 200, #"{"jobStatus":{"jobId":"j1","did":"did:plc:invented","state":"JOB_STATE_COMPLETED","blob":\#(Self.blob)}}"#),
         ])
         let client = Bluesky.Client(client: wire.client)
-        let job = try await client.upload([1, 2, 3], name: "a film.mp4", session: Self.session(), expiry: 1_795_001_800)
+        let job = try await client.upload([1, 2, 3].map { Byte($0) }, name: "a film.mp4", session: Self.session(), expiry: 1_795_001_800)
         let pauses = Mutex(0)
         let blob = try await client.blob(of: job, rounds: 5) { pauses.withLock { $0 += 1 } }
         #expect(blob == .init(link: "bafkreiinvented", type: "video/mp4", size: 3))
@@ -114,7 +114,7 @@ struct `Bluesky.Client Tests` {
             ("getJobStatus", 200, #"{"jobStatus":{"jobId":"j3","did":"did:plc:invented","state":"JOB_STATE_ENCODING"}}"#),
         ])
         let client = Bluesky.Client(client: wire.client)
-        let job = try await client.upload([1, 2, 3], name: "film.mp4", session: Self.session(), expiry: 1)
+        let job = try await client.upload([1, 2, 3].map { Byte($0) }, name: "film.mp4", session: Self.session(), expiry: 1)
         #expect(try await client.blob(of: job, rounds: 0) {}.link == "bafkreiinvented")
         await #expect(throws: Bluesky.Client.Error.failed(.init(id: "j2", state: .failed, error: "encoding_failure"))) {
             try await client.blob(of: .init(id: "j2", state: .init(rawValue: "JOB_STATE_CREATED")), rounds: 3) {}

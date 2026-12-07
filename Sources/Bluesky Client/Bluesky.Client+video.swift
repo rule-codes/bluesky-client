@@ -1,5 +1,6 @@
 public import Bluesky_App
 public import Bluesky_Atproto
+public import Byte
 import IETF_RFC_9110
 
 extension Bluesky.Client {
@@ -18,11 +19,12 @@ extension Bluesky.Client {
     }
 
     /// Hands the mp4 file `bytes`, named `name`, to the video service for the session's account, and gives
-    /// the job. A video the service already has comes back as a finished job with its blob. `expiry` is when
+    /// the job. The bytes go out as they are given, without a copy of this client's own. A video the service
+    /// already has comes back as a finished job with its blob. `expiry` is when
     /// the service's permission to store the video ends, in seconds since 1970; Bluesky's own app gives it 30
     /// minutes.
     public func upload(
-        _ bytes: [UInt8],
+        _ bytes: [Byte],
         name: String,
         session: Bluesky.Atproto.Server.Session,
         expiry: Int
