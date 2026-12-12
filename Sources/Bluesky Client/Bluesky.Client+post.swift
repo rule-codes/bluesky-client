@@ -3,9 +3,6 @@ public import Bluesky_Atproto
 import IETF_RFC_9110
 
 extension Bluesky.Client {
-    /// Makes `post` a record of the session's account at `key`, and gives the record. The server refuses a
-    /// key that already names a record, so one key makes at most one post: a caller that keeps its key and
-    /// does not know whether an earlier call arrived asks ``find(_:of:)`` first.
     public func post(
         _ post: Bluesky.App.Feed.Post,
         at key: Bluesky.Atproto.TID,
@@ -27,8 +24,6 @@ extension Bluesky.Client {
         return try reading { () throws(Bluesky.Atproto.Unreadable) in try Bluesky.Atproto.Repo.Record(bytes) }
     }
 
-    /// The post at `key` of the account `did`, or nil when the account has no post there. It needs no
-    /// session; `server` is the account's data server as scheme and host, and the entry when nil.
     public func find(
         _ key: Bluesky.Atproto.TID,
         of did: Bluesky.Atproto.DID,
@@ -47,8 +42,15 @@ extension Bluesky.Client {
         return try reading { () throws(Bluesky.Atproto.Unreadable) in try Bluesky.Atproto.Repo.Record(answer.bytes) }
     }
 
-    /// The address at which people read the post at `key` of the account `did`.
     public static func address(of key: Bluesky.Atproto.TID, by did: Bluesky.Atproto.DID) -> String {
-        "https://bsky.app/profile/\(did)/post/\(key)"
+        let profile = "https://bsky.app/profile/"
+        let post = "/post/"
+        var address = ""
+        address.reserveCapacity(profile.utf8.count + did.description.utf8.count + post.utf8.count + key.description.utf8.count)
+        address += profile
+        address += did.description
+        address += post
+        address += key.description
+        return address
     }
 }
